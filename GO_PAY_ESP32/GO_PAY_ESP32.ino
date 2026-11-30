@@ -114,12 +114,27 @@ bool initNFC() {
   // FIX 1: Slow I²C to 100 kHz – PN532 is not reliable at 400 kHz
   Wire.setClock(100000);
 
-  // FIX 2: Confirm PN532 is on the I²C bus at address 0x24
-  if (!i2cDevicePresent(0x24)) {
-    Serial.println("DEBUG|I2C_SCAN|PN532 not found at 0x24 – check wiring & mode switches");
+    // FIX 2: Scan ALL I²C addresses – report every device found
+  Serial.println("DEBUG|I2C_SCAN|Scanning 0x01-0x7F...");
+  bool anyFound = false;
+  for (uint8_t addr = 1; addr < 128; addr++) {
+    Wire.beginTransmission(addr);
+    if (Wire.endTransmission() == 0) {
+      Serial.print("DEBUG|I2C_SCAN|Device at 0x");
+      if (addr < 16) Serial.print("0");
+      Serial.println(addr, HEX);
+      anyFound = true;
+    }
+  }
+  if (!anyFound) {
+    Serial.println("DEBUG|I2C_SCAN|NO devices found – check SDA/SCL wiring and VCC");
     return false;
   }
-  Serial.println("DEBUG|I2C_SCAN|PN532 found at 0x24");
+  if (!i2cDevicePresent(0x24)) {
+    Serial.println("DEBUG|I2C_SCAN|PN532 NOT at 0x24 – see addresses above, check mode switches");
+    return false;
+  }
+  Serial.println("DEBUG|I2C_SCAN|PN532 confirmed at 0x24");
 
   nfc.begin();
   uint32_t v = nfc.getFirmwareVersion();
